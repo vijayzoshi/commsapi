@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<title>Communication Dashboard</title>
+
+<!-- FAVICON -->
+
+<link
+rel="icon"
+type="image/svg+xml"
+href='data:image/svg+xml,
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="12" fill="black"/>
+<path d="M18 20h28v6H18z" fill="white"/>
+<path d="M18 30h20v6H18z" fill="white"/>
+<circle cx="48" cy="44" r="6" fill="white"/>
+</svg>'
+>
+
+<style>
+
+body{
+margin:0;
+font-family:monospace;
+background:#000;
+color:#fff;
+}
+
+/* TOPBAR */
+
+.topbar{
+padding:14px 18px;
+background:#0b0b0b;
+border-bottom:1px solid #1f1f1f;
+display:flex;
+align-items:center;
+gap:10px;
+flex-wrap:wrap;
+}
+
+/* INPUT */
+
+input{
+width:420px;
+padding:11px 14px;
+background:#050505;
+border:1px solid #2a2a2a;
+color:#fff;
+outline:none;
+border-radius:8px;
+font-size:14px;
+}
+
+input:focus{
+border-color:#fff;
+box-shadow:0 0 0 1px #ffffff20;
+}
+
+input::placeholder{
+color:#777;
+}
+
+/* BUTTON */
+
+button{
+padding:11px 16px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-size:14px;
+font-weight:500;
+transition:.2s;
+}
+
+/* API BUTTONS */
+
+.mode{
+background:#111;
+color:#8f8f8f;
+border:1px solid #2a2a2a;
+}
+
+.mode:hover{
+background:#1a1a1a;
+}
+
+/* ACTIVE */
+
+.mode.active{
+background:#2a2a2a;
+color:#fff;
+border:1px solid #5a5a5a;
+}
+
+/* FETCH */
+
+.fetchBtn{
+background:#fff;
+color:#000;
+}
+
+.fetchBtn:hover{
+background:#e6e6e6;
+}
+
+.loader{
+color:#999;
+margin-left:4px;
+}
+
+/* VIEWER */
+
+.viewer{
+padding:14px 20px 20px;
+white-space:pre;
+font-size:14px;
+line-height:1.5;
+overflow:auto;
+}
+
+/* HEADER */
+
+.info{
+color:#999;
+margin:5px;
+padding:0;
+line-height:1;
+}
+
+/* JSON COLORS */
+
+.key{
+color:#fff;
+font-weight:bold;
+}
+
+.string{
+color:#dcdcdc;
+}
+
+.number{
+color:#bbbbbb;
+}
+
+.boolean{
+color:#aaaaaa;
+}
+
+.null{
+color:#777;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="topbar">
+
+<input
+id="commid"
+placeholder="Enter Communication ID..."
+onkeypress="handleEnter(event)"
+>
+
+<!-- LIVE STATUS -->
+
+<button
+class="mode active"
+id="liveStatus"
+onclick="setApi('liveStatus')"
+>
+LIVE STATUS
+</button>
+
+<!-- LIVE REQUEST -->
+
+<button
+class="mode"
+id="liveRequest"
+onclick="setApi('liveRequest')"
+>
+LIVE REQUEST
+</button>
+
+<!-- STAGING STATUS -->
+
+<button
+class="mode"
+id="stagingStatus"
+onclick="setApi('stagingStatus')"
+>
+STAGING STATUS
+</button>
+
+<!-- STAGING REQUEST -->
+
+<button
+class="mode"
+id="stagingRequest"
+onclick="setApi('stagingRequest')"
+>
+STAGING REQUEST
+</button>
+
+<!-- FETCH -->
+
+<button
+class="fetchBtn"
+onclick="fetchData()"
+>
+Fetch
+</button>
+
+<div
+id="loader"
+class="loader"
+></div>
+
+</div>
+
+<div
+id="viewer"
+class="viewer"
+>
+
+Enter Communication ID and press Fetch...
+
+</div>
+
+<script>
+
+/* DEFAULT */
+
+let currentApi="liveStatus";
+
+/* API URLS */
+
+const URLS={
+
+liveStatus:
+"http://192.168.131.192/communication/api/v1/commuincation",
+
+liveRequest:
+"http://192.168.131.192/communication/api/v1/get_communication_request_by_id",
+
+stagingStatus:
+"http://192.168.24.125:4060/communication/api/v1/commuincation",
+
+stagingRequest:
+"http://192.168.24.125:4060/communication/api/v1/get_communication_request_by_id"
+
+};
+
+/* SWITCH */
+
+function setApi(api){
+
+currentApi=api;
+
+document
+.querySelectorAll(
+".mode"
+)
+.forEach(
+x=>
+x.classList.remove(
+"active"
+)
+);
+
+document
+.getElementById(
+api
+)
+.classList.add(
+"active"
+);
+
+}
+
+/* ENTER */
+
+function handleEnter(e){
+
+if(
+e.key==="Enter"
+){
+
+fetchData();
+
+}
+
+}
+
+/* JSON HIGHLIGHT */
+
+function syntaxHighlight(json){
+
+json=
+JSON.stringify(
+json,
+null,
+2
+);
+
+json=
+json
+.replace(
+/&/g,
+"&amp;"
+)
+.replace(
+/</g,
+"&lt;"
+)
+.replace(
+/>/g,
+"&gt;"
+);
+
+return json.replace(
+
+/("(\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\\s*:)?|\b(true|false|null)\b|-?\d+(\.\d+)?)/g,
+
+function(match){
+
+let cls="number";
+
+if(
+/^"/.test(
+match
+)
+){
+
+cls=
+/:$/.test(
+match
+)
+?
+"key"
+:
+"string";
+
+}
+
+else if(
+/true|false/.test(
+match
+)
+){
+
+cls="boolean";
+
+}
+
+else if(
+/null/.test(
+match
+)
+){
+
+cls="null";
+
+}
+
+return `<span class="${cls}">${match}</span>`;
+
+}
+
+);
+
+}
+
+/* FETCH */
+
+async function fetchData(){
+
+const commid=
+
+document
+.getElementById(
+"commid"
+)
+.value
+.trim();
+
+const viewer=
+
+document
+.getElementById(
+"viewer"
+);
+
+const loader=
+
+document
+.getElementById(
+"loader"
+);
+
+if(
+!commid
+){
+return;
+}
+
+loader.innerHTML=
+"Loading...";
+
+viewer.innerHTML=
+"Fetching...";
+
+try{
+
+const url=
+`${URLS[currentApi]}/${commid}`;
+
+const res=
+await fetch(
+url
+);
+
+const text=
+await res.text();
+
+try{
+
+const data=
+JSON.parse(
+text
+);
+
+viewer.innerHTML=
+
+`<div class="info">
+MODE : ${
+currentApi
+.replace(
+/([A-Z])/g,
+" $1"
+)
+.toUpperCase()
+}
+</div>`
+
++
+
+syntaxHighlight(
+data
+);
+
+}
+
+catch{
+
+viewer.textContent=
+text;
+
+}
+
+}
+
+catch(err){
+
+viewer.innerHTML=
+err;
+
+}
+
+loader.innerHTML=
+"";
+
+}
+
+</script>
+
+</body>
+
+</html>
